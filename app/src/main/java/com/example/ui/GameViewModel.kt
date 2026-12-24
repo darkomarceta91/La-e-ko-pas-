@@ -105,6 +105,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private var timerJob: Job? = null
     private var lastSpecialRoles: Map<String, PlayerRole> = emptyMap()
+    private var lastStarterPlayerId: String? = null
 
     init {
         viewModelScope.launch {
@@ -403,11 +404,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             previousSpecialRoles = lastSpecialRoles,
             existingMatchScores = existingMatchScores,
             matchRound = matchRound,
-            sessionId = sessionId
+            sessionId = sessionId,
+            previousStarterPlayerId = lastStarterPlayerId
         )
         lastSpecialRoles = session.players
             .filter { it.role != PlayerRole.CIVILIAN }
             .associate { it.name.trim().lowercase() to it.role }
+        lastStarterPlayerId = session.speakerSequenceIds.firstOrNull()
 
         timerJob?.cancel()
         _uiState.update {
@@ -520,6 +523,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             tapFeedback()
         }
         updateAndPersistSession(updated)
+    }
+
+    fun castGroupVote(targetId: String) {
+        val session = _uiState.value.activeSession ?: return
+        val s = _uiState.value.settings
+        val updated = GameEngine.castGroupVote(session, targetId)
+        if (updated.phase == GamePhase.VOTE_RESULT) {
+            feedback.voteResult(s.soundEnabled, s.vibrationEnabled)
+            updateAndPersistSession(updated)
+        }
+    }
+
+    fun triggerPeekFeedback() {
+        val s = _uiState.value.settings
+        feedback.cardReveal(s.soundEnabled, s.vibrationEnabled)
     }
 
     fun advanceFromNeutralPass() {

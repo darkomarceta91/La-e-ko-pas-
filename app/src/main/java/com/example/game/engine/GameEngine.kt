@@ -28,7 +28,7 @@ object GameEngine {
         val mrWhite = if (config.includeMrWhite && count >= 5) 1 else 0
 
         return when (config.mode) {
-            GameMode.CLASSIC_IMPOSTER, GameMode.QUESTION_MODE -> {
+            GameMode.CLASSIC_IMPOSTER -> {
                 RoleDistribution(
                     civilians = count - 1 - mrWhite,
                     imposters = 1,
@@ -72,6 +72,7 @@ object GameEngine {
         existingMatchScores: Map<String, Int>? = null,
         matchRound: Int = 1,
         sessionId: String = UUID.randomUUID().toString(),
+        previousStarterPlayerId: String? = null,
         random: Random = Random.Default
     ): GameSession {
         require(config.playerCount in 4..6) { "Player count must be 4, 5, or 6." }
@@ -138,6 +139,11 @@ object GameEngine {
         val updatedUsedQuestions = (previousUsedQuestionIds + guidedIds).toList()
 
         val initialMatchScores = existingMatchScores ?: players.associate { it.id to 0 }
+        val initialStarterSequence = buildRotatedCircleSequence(
+            aliveIds = players.map { it.id },
+            previousStarterId = previousStarterPlayerId,
+            random = random
+        )
 
         return GameSession(
             sessionId = sessionId,
@@ -163,7 +169,7 @@ object GameEngine {
             players = players,
             currentRevealIndex = 0,
             speakingOrder = SpeakingOrder.LIST_ORDER,
-            speakerSequenceIds = players.map { it.id },
+            speakerSequenceIds = initialStarterSequence,
             activeSpeakerIndex = 0,
             remainingSeconds = config.discussionSeconds,
             timerRunning = false,
@@ -206,7 +212,12 @@ object GameEngine {
      */
     fun beginActionRound(session: GameSession, random: Random = Random.Default): GameSession {
         val aliveIds = session.players.filter { it.isAlive }.map { it.id }
-        val seq = if (session.speakingOrder == SpeakingOrder.RANDOM) aliveIds.shuffled(random) else aliveIds
+        val existingValid = session.speakerSequenceIds.filter { it in aliveIds }
+        val seq = when {
+            session.speakingOrder == SpeakingOrder.RANDOM -> aliveIds.shuffled(random)
+            existingValid.size == aliveIds.size && aliveIds.isNotEmpty() -> existingValid
+            else -> buildRotatedCircleSequence(aliveIds, previousStarterId = null, random = random)
+        }
         return session.copy(
             phase = GamePhase.GUIDED_QUESTION,
             speakerSequenceIds = seq,
@@ -218,28 +229,48 @@ object GameEngine {
     }
 
     /**
+     * Returns the alive players in the exact circular speaking order for the current question.
+     * Index 0 is the player who MUST start answering first for this question.
+     */
+    fun getGuidedSpeakerOrder(session: GameSession): List<GamePlayer> {
+        val aliveMap = session.players.filter { it.isAlive }.associateBy { it.id }
+        val ordered = session.speakerSequenceIds.mapNotNull { aliveMap[it] }
+        return if (ordered.size == aliveMap.size && ordered.isNotEmpty()) {
+            ordered
+        } else {
+            session.players.filter { it.isAlive }
+        }
+    }
+
+    /**
      * Returns the current player expected to answer verbally in the guided question round.
      */
     fun getCurrentGuidedSpeaker(session: GameSession): GamePlayer? {
-        val ordered = session.speakerSequenceIds.mapNotNull { id ->
-            session.players.find { it.id == id && it.isAlive }
-        }.ifEmpty { session.players.filter { it.isAlive } }
-        return ordered.getOrNull(session.activeSpeakerIndex)
+        return getGuidedSpeakerOrder(session).getOrNull(session.activeSpeakerIndex)
     }
 
     /**
      * Advances the shared table question round after everyone answered aloud in turn.
-     * Shows the next question directly on screen, and after the final question automatically
-     * transitions into the private voting phase (VOTE_HANDOFF).
+     * Rotates the starting player so a different person answers first on each question.
+     * After the final question, transitions into the private voting phase (VOTE_HANDOFF).
      */
-    fun advanceGuidedQuestion(session: GameSession): GameSession {
+    fun advanceGuidedQuestion(session: GameSession, random: Random = Random.Default): GameSession {
         if (session.phase != GamePhase.GUIDED_QUESTION) return session
         val totalQuestions = session.guidedQuestionTexts.size.coerceAtLeast(1)
         val nextQuestionIdx = session.currentQuestionIndex + 1
 
         return if (nextQuestionIdx < totalQuestions) {
+            val aliveIds = session.players.filter { it.isAlive }.map { it.id }
+            val previousStarterId = session.speakerSequenceIds.firstOrNull { it in aliveIds }
+            val rotatedSeq = buildRotatedCircleSequence(
+                aliveIds = aliveIds,
+                previousStarterId = previousStarterId,
+                random = random
+            )
             session.copy(
                 currentQuestionIndex = nextQuestionIdx,
+                speakerSequenceIds = rotatedSeq,
+                activeSpeakerIndex = 0,
                 phase = GamePhase.GUIDED_QUESTION,
                 timerRunning = false
             )
@@ -335,6 +366,47 @@ object GameEngine {
         } else {
             resolveVotes(session.copy(currentVotes = updatedVotes))
         }
+    }
+
+    /**
+     * Records a single group consensus vote eliminating [targetId] directly without
+     * secret one-by-one phone passing.
+     */
+    fun castGroupVote(
+        session: GameSession,
+        targetId: String
+    ): GameSession {
+        val validPhases = setOf(GamePhase.VOTE_HANDOFF, GamePhase.VOTE_SELECT, GamePhase.READY_TO_VOTE)
+        if (session.phase !in validPhases) return session
+        val alivePlayers = session.players.filter { it.isAlive }
+        val target = alivePlayers.find { it.id == targetId } ?: return session
+        val isRunoffRestricted = session.isRunoffVote && session.tiedCandidateIds.isNotEmpty()
+        if (isRunoffRestricted && target.id !in session.tiedCandidateIds) return session
+
+        val updatedPlayers = session.players.map {
+            if (it.id == target.id) it.copy(isAlive = false) else it
+        }
+        val counts = alivePlayers.associate { it.id to if (it.id == target.id) 1 else 0 }
+        val histEntry = RoundHistoryEntry(
+            round = session.currentRound,
+            isRunoff = session.isRunoffVote,
+            voteCounts = counts,
+            eliminatedPlayerId = target.id,
+            eliminatedRole = target.role,
+            votes = emptyList(),
+            wasTie = false
+        )
+        return session.copy(
+            players = updatedPlayers,
+            phase = GamePhase.VOTE_RESULT,
+            lastVoteCounts = counts,
+            lastRevealedBallots = emptyMap(),
+            lastVoteWasTie = false,
+            lastEliminatedPlayerId = target.id,
+            tiedCandidateIds = emptyList(),
+            currentVotes = emptyMap(),
+            history = session.history + histEntry
+        )
     }
 
     fun advanceFromNeutralPass(session: GameSession): GameSession {
@@ -492,7 +564,7 @@ object GameEngine {
         val aliveUndercover = alive.count { it.role == PlayerRole.UNDERCOVER }
 
         return when (session.config.mode) {
-            GameMode.CLASSIC_IMPOSTER, GameMode.QUESTION_MODE -> {
+            GameMode.CLASSIC_IMPOSTER -> {
                 when {
                     aliveImposters == 0 -> WinnerTeam.CIVILIANS
                     aliveImposters >= aliveCivilians -> WinnerTeam.IMPOSTER
@@ -565,7 +637,17 @@ object GameEngine {
         random: Random
     ): GameSession {
         val aliveIds = session.players.filter { it.isAlive }.map { it.id }
-        val seq = if (session.speakingOrder == SpeakingOrder.RANDOM) aliveIds.shuffled(random) else aliveIds
+        val previousStarterId = session.speakerSequenceIds.firstOrNull { it in aliveIds }
+            ?: session.speakerSequenceIds.firstOrNull()
+        val seq = if (session.speakingOrder == SpeakingOrder.RANDOM) {
+            aliveIds.shuffled(random)
+        } else {
+            buildRotatedCircleSequence(
+                aliveIds = aliveIds,
+                previousStarterId = previousStarterId,
+                random = random
+            )
+        }
 
         val nextQuestions = QuestionDatabase.selectGuidedQuestions(
             category = session.wordCategory,
@@ -600,6 +682,25 @@ object GameEngine {
             lastVoteWasTie = false,
             guessingPlayerId = null
         )
+    }
+
+    /**
+     * Rotates the table circle so that the next alive player after [previousStarterId] starts first.
+     * If there is no previous starter, picks a random starting position in the circle.
+     */
+    private fun buildRotatedCircleSequence(
+        aliveIds: List<String>,
+        previousStarterId: String?,
+        random: Random
+    ): List<String> {
+        if (aliveIds.size <= 1) return aliveIds
+        val prevIndex = if (previousStarterId != null) aliveIds.indexOf(previousStarterId) else -1
+        val startIndex = if (prevIndex >= 0) {
+            (prevIndex + 1) % aliveIds.size
+        } else {
+            random.nextInt(aliveIds.size)
+        }
+        return List(aliveIds.size) { offset -> aliveIds[(startIndex + offset) % aliveIds.size] }
     }
 
     private fun normalizeWord(raw: String): String {

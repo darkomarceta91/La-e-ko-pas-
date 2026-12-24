@@ -169,7 +169,11 @@ class GameEngineTest {
         val decoded = SessionSerializer.decodeSession(encodedLegacy)
         assertNotNull(decoded)
         assertEquals(GamePhase.GUIDED_QUESTION, decoded?.phase)
-        assertEquals(GameMode.QUESTION_MODE, decoded?.config?.mode)
+        assertEquals(GameMode.CLASSIC_IMPOSTER, decoded?.config?.mode)
+
+        val encodedQuestionMode = SessionSerializer.encodeSession(sampleSession)
+            .replace("\"CLASSIC_IMPOSTER\"", "\"QUESTION_MODE\"")
+        assertEquals(GameMode.CLASSIC_IMPOSTER, SessionSerializer.decodeSession(encodedQuestionMode)?.config?.mode)
 
         val encodedTie = SessionSerializer.encodeSession(sampleSession)
             .replace("\"ROLE_REVEAL_HANDOFF\"", "\"TIE_DISCUSSION\"")
@@ -398,4 +402,114 @@ class GameEngineTest {
         assertEquals(WinnerTeam.MR_WHITE, result.winnerTeam)
         assertEquals(3, result.playerScoreBreakdown[mrWhite.id]!!.total)
     }
+
+    @Test
+    fun everyBuiltInCategoryGetsOnlyRelevantCategoryQuestionsFirst() {
+        val builtInCategories = WordCategory.entries.filter {
+            it != WordCategory.MIXED && it != WordCategory.CUSTOM
+        }
+        for (cat in builtInCategories) {
+            val catQuestions = QuestionDatabase.allQuestions.filter { it.category == cat }
+            assertTrue("Expected at least 10 questions for $cat, got ${catQuestions.size}", catQuestions.size >= 10)
+
+            val pickedRound1 = QuestionDatabase.selectGuidedQuestions(
+                category = cat,
+                mode = GameMode.CLASSIC_IMPOSTER,
+                difficulty = Difficulty.ALL,
+                count = 4,
+                usedQuestionIds = emptySet(),
+                random = Random(5)
+            )
+            assertEquals(4, pickedRound1.size)
+            assertTrue("All round 1 questions for $cat must be category-specific", pickedRound1.all { it.category == cat })
+
+            val pickedRound2 = QuestionDatabase.selectGuidedQuestions(
+                category = cat,
+                mode = GameMode.CLASSIC_IMPOSTER,
+                difficulty = Difficulty.ALL,
+                count = 4,
+                usedQuestionIds = pickedRound1.map { it.id }.toSet(),
+                random = Random(6)
+            )
+            assertEquals(4, pickedRound2.size)
+            assertTrue("All round 2 questions for $cat must be category-specific", pickedRound2.all { it.category == cat })
+            assertTrue("Round 2 must not repeat round 1 questions for $cat", pickedRound2.none { it.id in pickedRound1.map { q -> q.id }.toSet() })
+        }
+    }
+
+    @Test
+    fun guidedQuestionsRotateStartingSpeakerEachQuestion() {
+        val config = GameConfig(
+            playerCount = 4,
+            mode = GameMode.CLASSIC_IMPOSTER,
+            questionsPerRound = QuestionsPerRound.LONG
+        )
+        var s = GameEngine.createSession(
+            config = config,
+            playerEntries = makePlayers(4),
+            wordPair = WordDatabase.builtInPairs.first(),
+            language = AppLanguage.SERBIAN_LATIN,
+            allowEnglishFallback = true,
+            categoryLabel = "Hrana i piće",
+            random = Random(9)
+        )
+        s = GameEngine.beginActionRound(s, random = Random(9))
+
+        val starters = mutableListOf<String>()
+        while (s.phase == GamePhase.GUIDED_QUESTION) {
+            val order = GameEngine.getGuidedSpeakerOrder(s)
+            assertEquals(4, order.size)
+            starters += order.first().id
+            s = GameEngine.advanceGuidedQuestion(s, random = Random(9))
+        }
+        assertEquals(4, starters.size)
+        assertEquals("Every question in a 4-question round should start with a different player", 4, starters.toSet().size)
+    }
+
+    @Test
+    fun groupVoteEliminatesTargetInSingleStepAndTriggersGuessForImposter() {
+        val config = GameConfig(
+            playerCount = 4,
+            mode = GameMode.CLASSIC_IMPOSTER,
+            questionsPerRound = QuestionsPerRound.SHORT,
+            gameLength = GameLength.QUICK
+        )
+        var s = GameEngine.createSession(
+            config = config,
+            playerEntries = makePlayers(4),
+            wordPair = WordDatabase.builtInPairs.first(),
+            language = AppLanguage.SERBIAN_LATIN,
+            allowEnglishFallback = true,
+            categoryLabel = "Hrana i piće",
+            random = Random(21)
+        )
+        s = completeGuidedQuestions(s)
+        assertEquals(GamePhase.VOTE_HANDOFF, s.phase)
+
+        val imposter = s.players.first { it.role == PlayerRole.IMPOSTER }
+        val civilian = s.players.first { it.role == PlayerRole.CIVILIAN }
+
+        // Invalid runoff restriction check
+        val runoffSession = s.copy(
+            phase = GamePhase.READY_TO_VOTE,
+            isRunoffVote = true,
+            tiedCandidateIds = listOf(imposter.id)
+        )
+        val ignoredVote = GameEngine.castGroupVote(runoffSession, civilian.id)
+        assertEquals(GamePhase.READY_TO_VOTE, ignoredVote.phase)
+
+        // Single-step open group vote straight into VOTE_RESULT with no secret ballots
+        val voted = GameEngine.castGroupVote(s, imposter.id)
+        assertEquals(GamePhase.VOTE_RESULT, voted.phase)
+        assertEquals(imposter.id, voted.lastEliminatedPlayerId)
+        assertFalse(voted.lastVoteWasTie)
+        assertTrue(voted.lastRevealedBallots.isEmpty())
+        assertFalse(voted.players.first { it.id == imposter.id }.isAlive)
+
+        // Proceeding moves straight into the imposter's last-chance secret word guess
+        val afterResult = GameEngine.proceedAfterVoteResult(voted, defaultScoring, AppLanguage.SERBIAN_LATIN)
+        assertEquals(GamePhase.GUESS_WORD, afterResult.phase)
+        assertEquals(imposter.id, afterResult.guessingPlayerId)
+    }
 }
+

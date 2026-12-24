@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -143,7 +142,6 @@ fun GameSetupScreen(
                         val icon = when (mode) {
                             GameMode.CLASSIC_IMPOSTER -> Icons.Rounded.PersonOff
                             GameMode.UNDERCOVER -> Icons.Rounded.VisibilityOff
-                            GameMode.QUESTION_MODE -> Icons.AutoMirrored.Rounded.HelpOutline
                         }
                         ModeOptionCard(
                             title = strings.modeTitle(mode),

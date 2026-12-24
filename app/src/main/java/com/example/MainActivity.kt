@@ -194,6 +194,7 @@ fun LiarsTableApp(viewModel: GameViewModel) {
                                     onBack = { viewModel.navigateBack() },
                                     onConfirmVoterIdentity = { viewModel.confirmVoterIdentity() },
                                     onCastVote = { voter, target -> viewModel.castVote(voter, target) },
+                                    onCastGroupVote = { target -> viewModel.castGroupVote(target) },
                                     onAdvanceFromNeutralPass = { viewModel.advanceFromNeutralPass() },
                                     onProceedResult = { viewModel.proceedAfterVoteResult() }
                                 )
@@ -225,7 +226,9 @@ fun LiarsTableApp(viewModel: GameViewModel) {
                 AppScreen.HowToPlay -> {
                     HowToPlayScreen(
                         strings = state.strings,
-                        onBack = { viewModel.navigateBack() }
+                        scoring = state.settings.scoring,
+                        onBack = { viewModel.navigateBack() },
+                        onPlayNow = { viewModel.navigateTo(AppScreen.GameSetup) }
                     )
                 }
 

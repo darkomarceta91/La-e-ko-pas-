@@ -18,7 +18,8 @@ object SessionSerializer {
     private fun migrateLegacyEnums(json: String): String {
         return json
             .replace("\"SERBIAN\"", "\"SERBIAN_LATIN\"")
-            .replace("\"DOUBLE_AGENT\"", "\"QUESTION_MODE\"")
+            .replace("\"DOUBLE_AGENT\"", "\"CLASSIC_IMPOSTER\"")
+            .replace("\"QUESTION_MODE\"", "\"CLASSIC_IMPOSTER\"")
             .replace("\"EVERYDAY_LIFE\"", "\"HOME_EVERYDAY\"")
             .replace("\"COUNTRIES_CITIES\"", "\"CITIES_PLACES\"")
             .replace("\"OBJECTS\"", "\"HOME_EVERYDAY\"")

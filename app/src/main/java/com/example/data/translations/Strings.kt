@@ -30,7 +30,13 @@ data class HostStrings(
     val startRevoteButton: String,
     val startGuidedQuestionsButton: String,
     val noTypingHint: String,
-    val hostBadge: String
+    val hostBadge: String,
+    val firstSpeakerLabel: String,
+    val circleOrderHint: String,
+    val answerStyleLabel: String,
+    val answerStyleShortBadge: String,
+    val answerStyleImposterHint: String,
+    val answerStyleUndercoverHint: String
 ) {
     fun questionsOptionLabel(option: QuestionsPerRound): String = when (option) {
         QuestionsPerRound.SHORT -> questionsShort
@@ -76,8 +82,6 @@ class AppStrings(
     val modeClassicDesc: String,
     val modeUndercoverTitle: String,
     val modeUndercoverDesc: String,
-    val modeQuestionTitle: String,
-    val modeQuestionDesc: String,
     val rolePreviewTitle: String,
     val categoryLabel: String,
     val difficultyLabel: String,
@@ -135,11 +139,15 @@ class AppStrings(
     val privacyMaskButton: String,
     val holdToReveal: String,
     val releaseAutoHideHint: String,
+    val swipeUpToReveal: String,
+    val swipeUpReleaseHint: String,
+    val peekedReadyBadge: String,
     val yourSecretRole: String,
     val yourSecretWord: String,
     val neutralWordCardLabel: String,
     val neutralWordPrompt: String,
     val noWordLabel: String,
+    val youAreImposterBanner: String,
     val imposterPrompt: String,
     val mrWhitePrompt: String,
     val civilianPrompt: String,
@@ -179,6 +187,8 @@ class AppStrings(
 
     // Voting
     val votingTitle: String,
+    val groupVoteSubtitle: String,
+    val eliminatePlayerFormat: String,
     val runoffVotingTitle: String,
     val runoffSuffix: String,
     val confirmIdentityPrompt: String,
@@ -292,6 +302,7 @@ class AppStrings(
 
     // How To Play
     val howToPlayIntro: String,
+    val howToStepBadgeFormat: String,
     val howToStep1Title: String,
     val howToStep1Body: String,
     val howToStep2Title: String,
@@ -300,28 +311,39 @@ class AppStrings(
     val howToStep3Body: String,
     val howToStep4Title: String,
     val howToStep4Body: String,
+    val howToStep5Title: String,
+    val howToStep5Body: String,
+    val howToStep2Example: String,
+    val howToStep1CivilianLine: String,
+    val howToStep1ImposterLine: String,
+    val howToStep1UndercoverLine: String,
+    val howToStep1SecretNote: String,
+    val howToStep3CivilianLine: String,
+    val howToStep3ImposterLine: String,
+    val howToStep5CivilianLine: String,
+    val howToStep5ImposterLine: String,
+    val howToScoringTitle: String,
+    val howToScoringSubtitle: String,
+    val howToScoringNote: String,
+    val howToPlayNowButton: String,
     val offlineBadge: String,
     val winConditionLabel: String,
     val classicWinCond: String,
-    val undercoverWinCond: String,
-    val questionWinCond: String
+    val undercoverWinCond: String
 ) {
     fun modeTitle(mode: GameMode): String = when (mode) {
         GameMode.CLASSIC_IMPOSTER -> modeClassicTitle
         GameMode.UNDERCOVER -> modeUndercoverTitle
-        GameMode.QUESTION_MODE -> modeQuestionTitle
     }
 
     fun modeDescription(mode: GameMode): String = when (mode) {
         GameMode.CLASSIC_IMPOSTER -> modeClassicDesc
         GameMode.UNDERCOVER -> modeUndercoverDesc
-        GameMode.QUESTION_MODE -> modeQuestionDesc
     }
 
     fun modeWinCondition(mode: GameMode): String = when (mode) {
         GameMode.CLASSIC_IMPOSTER -> classicWinCond
         GameMode.UNDERCOVER -> undercoverWinCond
-        GameMode.QUESTION_MODE -> questionWinCond
     }
 
     fun roleTitle(role: PlayerRole): String = when (role) {
@@ -377,14 +399,20 @@ val EnglishHostStrings = HostStrings(
     nextQuestionStartingFormat = "Next question up!",
     nextPlayerReadyButton = "SHOW QUESTION",
     allAnsweredTitle = "TIME TO VOTE",
-    allAnsweredSubtitle = "Every question is done! Pass the phone around and vote in secret.",
+    allAnsweredSubtitle = "All questions are done! Discuss as a group and vote out one suspect.",
     tieRevoteTitle = "TIE — REVOTE",
-    tieRevoteSubtitle = "It's a tie! Pass the phone privately to vote between the tied players.",
-    startVotingButton = "START VOTING",
+    tieRevoteSubtitle = "It's a tie! Agree as a group on one of the tied players.",
+    startVotingButton = "START GROUP VOTE",
     startRevoteButton = "START REVOTE",
     startGuidedQuestionsButton = "START QUESTIONS",
     noTypingHint = "No typing needed — keep the phone on the table and talk out loud.",
-    hostBadge = "QUESTIONS"
+    hostBadge = "QUESTIONS",
+    firstSpeakerLabel = "FIRST TO ANSWER",
+    circleOrderHint = "Then go in order around the circle",
+    answerStyleLabel = "HOW TO ANSWER",
+    answerStyleShortBadge = "1 word or a short sentence",
+    answerStyleImposterHint = "Keep it brief — no long explanations! Don't say the secret word; the Imposter is listening.",
+    answerStyleUndercoverHint = "Keep it brief — no long explanations! Don't say your secret word directly."
 )
 
 val EnglishStrings = AppStrings(
@@ -423,8 +451,6 @@ val EnglishStrings = AppStrings(
     modeClassicDesc = "Civilians share the secret word. One Imposter gets no word and must bluff through guided questions.",
     modeUndercoverTitle = "Undercover",
     modeUndercoverDesc = "Civilians get Word A; Undercover secretly gets a similar Word B without knowing they differ.",
-    modeQuestionTitle = "Question Mode",
-    modeQuestionDesc = "Guided host asks tailored questions aloud one by one. Spot who is improvising under pressure.",
     rolePreviewTitle = "ROLE DISTRIBUTION",
     categoryLabel = "WORD CATEGORY",
     difficultyLabel = "DIFFICULTY",
@@ -495,12 +521,16 @@ val EnglishStrings = AppStrings(
     privacyMaskButton = "I AM ALONE — SHOW SCREEN",
     holdToReveal = "PRESS & HOLD TO REVEAL",
     releaseAutoHideHint = "Release to hide immediately",
+    swipeUpToReveal = "SWIPE UP TO REVEAL",
+    swipeUpReleaseHint = "Lift your finger to cover again",
+    peekedReadyBadge = "SEEN — READY TO PASS",
     yourSecretRole = "YOUR SECRET ROLE",
     yourSecretWord = "YOUR SECRET WORD",
     neutralWordCardLabel = "SECRET WORD",
     neutralWordPrompt = "Give a short, natural clue describing your word without saying it directly. Stay sharp!",
     noWordLabel = "NO WORD",
-    imposterPrompt = "You do not know the secret word. Listen carefully, improvise smoothly, and avoid standing out.",
+    youAreImposterBanner = "YOU ARE THE IMPOSTER!",
+    imposterPrompt = "You do not know the secret word. Listen carefully, blend in with short answers, and do not get caught!",
     mrWhitePrompt = "You have no word at all. If eliminated, you get one shot to guess the secret word and win individually.",
     civilianPrompt = "Describe the secret word with one concise clue without saying the word itself.",
     gotItHide = "SEEN — PASS TO NEXT PLAYER",
@@ -535,7 +565,9 @@ val EnglishStrings = AppStrings(
     timeUpTitle = "TIME IS UP",
     unlimitedDiscussion = "OPEN FLOOR",
 
-    votingTitle = "SECRET VOTE",
+    votingTitle = "GROUP VOTE",
+    groupVoteSubtitle = "Discuss openly and agree on ONE player you suspect is the Imposter.",
+    eliminatePlayerFormat = "VOTE OUT %s",
     runoffVotingTitle = "REVOTE",
     runoffSuffix = "Revote",
     confirmIdentityPrompt = "Confirm your identity to cast your private ballot.",
@@ -543,9 +575,9 @@ val EnglishStrings = AppStrings(
     selectSuspect = "Choose one player to eliminate",
     runoffCandidateHint = "Vote only between the tied candidates.",
     cannotVoteSelfHint = "You cannot vote for yourself.",
-    confirmVoteTitle = "Lock In Ballot?",
-    confirmVoteMessage = "Cast your secret vote for %s? You cannot change it afterward.",
-    lockVote = "CONFIRM VOTE",
+    confirmVoteTitle = "Confirm Group Vote?",
+    confirmVoteMessage = "Everyone agreed to eliminate %s?",
+    lockVote = "ELIMINATE PLAYER",
     neutralPassTitle = "VOTE RECORDED",
     neutralPassSubtitle = "Your selection is hidden. Pass the phone to the next player now.",
     neutralPassButton = "HAND TO NEXT VOTER",
@@ -642,20 +674,35 @@ val EnglishStrings = AppStrings(
     aboutTitle = "About Lažeš ko Pas!",
     aboutBody = "Version 1.0.0 — A guided single-device social deduction party game crafted for 4 to 6 players around one table.",
 
-    howToPlayIntro = "A host-guided single-phone game of sharp questions, verbal answers, and bluffing for 4–6 players.",
-    howToStep1Title = "1. Hold & Reveal",
-    howToStep1Body = "Pass the phone around the table. Press and hold to view your card privately; releasing hides it immediately.",
-    howToStep2Title = "2. Guided Question Rounds",
-    howToStep2Body = "The app asks 2, 3, or 4 tailored questions. Each player answers aloud in turn and confirms before passing the phone.",
-    howToStep3Title = "3. Vote Privately",
-    howToStep3Body = "Once every question is answered, the host guides secret voting one by one. Votes stay hidden until everyone finishes.",
-    howToStep4Title = "4. Reveal & Final Guess",
-    howToStep4Body = "Eliminate suspects until one side wins. Imposter and Mr. White earn one final chance to guess the secret word and steal the round.",
+    howToPlayIntro = "Find out who's lying or bluff your way out of trouble.",
+    howToStepBadgeFormat = "STEP %s",
+    howToStep1Title = "1. Get Your Role",
+    howToStep1Body = "Pass the phone around and swipe the cover card UP to peek privately. Let go to hide it immediately, then tap Next Player.",
+    howToStep2Title = "2. Give Clues",
+    howToStep2Body = "Keep the phone on the table. Starting from the highlighted player (rotates each question), answer aloud with 1 word or a short sentence.",
+    howToStep3Title = "3. Pay Attention",
+    howToStep3Body = "Listen closely to everyone's answers and spot who sounds uncertain or vague.",
+    howToStep4Title = "4. Group Vote",
+    howToStep4Body = "Discuss openly as a group and agree together on ONE player to eliminate.",
+    howToStep5Title = "5. Winning",
+    howToStep5Body = "If the Imposter or Mr. White is eliminated, they get one last chance to guess the secret word and steal the win!",
+    howToStep2Example = "Example: If the secret word is \"Banana\", clues could be \"yellow\" or \"monkey\".",
+    howToStep1CivilianLine = "Civilian: shares the secret word with other Civilians.",
+    howToStep1ImposterLine = "Imposter: has NO word and sees a clear \"YOU ARE THE IMPOSTER!\" alert.",
+    howToStep1UndercoverLine = "Undercover mode: gets a similar Word B without knowing it differs.",
+    howToStep1SecretNote = "Roles are secret. No one knows who is who!",
+    howToStep3CivilianLine = "Civilians: give real, short clues without saying the secret word.",
+    howToStep3ImposterLine = "Imposter: listen carefully, blend in, and avoid detection.",
+    howToStep5CivilianLine = "Civilians win → They eliminate the Imposter (and they miss the guess).",
+    howToStep5ImposterLine = "Imposter wins → Survives the vote or guesses the secret word.",
+    howToScoringTitle = "Score to Win!",
+    howToScoringSubtitle = "Points add up every round to decide the table champion.",
+    howToScoringNote = "Bonus points are editable anytime in Settings.",
+    howToPlayNowButton = "PLAY NOW",
     offlineBadge = "100% OFFLINE • ONE PHONE",
     winConditionLabel = "Victory Condition",
     classicWinCond = "Civilians eliminate the Imposter (who misses the guess). Imposter wins by surviving or guessing the secret word.",
-    undercoverWinCond = "Civilians eliminate Undercover. Undercover wins when equal to or outnumbering Civilians. Mr. White wins by guessing the word.",
-    questionWinCond = "Same victory conditions as Classic Imposter, moderated through structured spoken question rounds."
+    undercoverWinCond = "Civilians eliminate Undercover. Undercover wins when equal to or outnumbering Civilians. Mr. White wins by guessing the word."
 )
 
 val SerbianLatinHostStrings = HostStrings(
@@ -672,14 +719,20 @@ val SerbianLatinHostStrings = HostStrings(
     nextQuestionStartingFormat = "Stiže sledeće pitanje!",
     nextPlayerReadyButton = "PRIKAŽI PITANJE",
     allAnsweredTitle = "VREME ZA GLASANJE",
-    allAnsweredSubtitle = "Sva pitanja su gotova! Predajte telefon redom i glasajte tajno.",
+    allAnsweredSubtitle = "Sva pitanja su gotova! Dogovorite se kao grupa i izaberite koga izbacujete.",
     tieRevoteTitle = "IZJEDNAČENO — PONOVO!",
-    tieRevoteSubtitle = "Rezultat je izjednačen. Predajte telefon redom i glasajte samo između izjednačenih igrača.",
+    tieRevoteSubtitle = "Dogovorite se kao grupa između izjednačenih igrača.",
     startVotingButton = "KRENI NA GLASANJE",
     startRevoteButton = "PONOVNO GLASANJE",
     startGuidedQuestionsButton = "ZAPOČNI PITANJA",
     noTypingHint = "Spustite telefon na sto — odgovarajte naglas, bez kucanja.",
-    hostBadge = "PITANJA"
+    hostBadge = "PITANJA",
+    firstSpeakerLabel = "PRVI ODGOVARA",
+    circleOrderHint = "Zatim redom u krug oko stola",
+    answerStyleLabel = "KAKO SE ODGOVARA",
+    answerStyleShortBadge = "1 reč ili kratka rečenica",
+    answerStyleImposterHint = "Odgovori kratko — bez opširnog objašnjavanja! Ne izgovaraj tajnu reč, Uljez sluša.",
+    answerStyleUndercoverHint = "Odgovori kratko — bez opširnog objašnjavanja! Ne izgovaraj svoju reč direktno."
 )
 
 val SerbianLatinStrings = AppStrings(
@@ -718,8 +771,6 @@ val SerbianLatinStrings = AppStrings(
     modeClassicDesc = "Građani dele istu tajnu reč. Uljez nema reč i mora da blefira kroz vođena pitanja.",
     modeUndercoverTitle = "Prikriveni",
     modeUndercoverDesc = "Građani dobijaju Reč A, a Prikriveni tajno dobija sličnu Reč B – bez znanja da se razlikuju.",
-    modeQuestionTitle = "Pitanja",
-    modeQuestionDesc = "Aplikacija vodi igru kroz pažljivo odabrana pitanja. Otkrijte ko improvizuje bez reči.",
     rolePreviewTitle = "RASPODELA ULOGA",
     categoryLabel = "KATEGORIJA REČI",
     difficultyLabel = "TEŽINA",
@@ -790,12 +841,16 @@ val SerbianLatinStrings = AppStrings(
     privacyMaskButton = "SAM SAM — PRIKAŽI EKRAN",
     holdToReveal = "DRŽI DA OTKRIJEŠ",
     releaseAutoHideHint = "Pusti prst da se odmah sakrije",
+    swipeUpToReveal = "PREVUCI NA GORE",
+    swipeUpReleaseHint = "Pusti prst da se karta odmah vrati",
+    peekedReadyBadge = "VIĐENO — MOŽEŠ DALJE",
     yourSecretRole = "TVOJA TAJNA ULOGA",
     yourSecretWord = "TVOJA TAJNA REČ",
     neutralWordCardLabel = "TAJNA REČ",
     neutralWordPrompt = "Daj kratak i prirodan trag o svojoj reči bez njenog izgovaranja. Pažljivo slušaj druge!",
     noWordLabel = "NEMAŠ REČ",
-    imposterPrompt = "Ne znaš tajnu reč. Pažljivo slušaj druge, improvizuj uverljivo i ostani neprimećen.",
+    youAreImposterBanner = "TI SI ULJEZ!",
+    imposterPrompt = "Nemaš tajnu reč! Pažljivo slušaj druge, odgovaraj uverljivo i ne odaj se!",
     mrWhitePrompt = "Nemaš reč. Ako budeš eliminisan, dobijaš jednu šansu da pogodiš tajnu reč i sam pobediš.",
     civilianPrompt = "Opiši tajnu reč kratkim tragom bez direktnog izgovaranja.",
     gotItHide = "VIĐENO — PREDAJ SLEDEĆEM",
@@ -830,7 +885,9 @@ val SerbianLatinStrings = AppStrings(
     timeUpTitle = "VREME JE ISTEKLO",
     unlimitedDiscussion = "OTVORENA DISKUSIJA",
 
-    votingTitle = "TAJNO GLASANJE",
+    votingTitle = "GRUPNO GLASANJE",
+    groupVoteSubtitle = "Dogovorite se naglas i kao grupa izaberite JEDNOG igrača za kog sumnjate da je Uljez.",
+    eliminatePlayerFormat = "IZBACI: %s",
     runoffVotingTitle = "PONOVNO GLASANJE",
     runoffSuffix = "Ponovljeno",
     confirmIdentityPrompt = "Potvrdi svoj identitet pre nego što tajno glasaš.",
@@ -838,9 +895,9 @@ val SerbianLatinStrings = AppStrings(
     selectSuspect = "Izaberi jednog igrača za eliminaciju",
     runoffCandidateHint = "Birajte samo između izjednačenih kandidata.",
     cannotVoteSelfHint = "Ne možeš glasati za sebe.",
-    confirmVoteTitle = "Potvrdi glasanje?",
-    confirmVoteMessage = "Glasaš tajno za igrača %s? Glas se ne može naknadno menjati.",
-    lockVote = "POTVRDI GLAS",
+    confirmVoteTitle = "Potvrditi grupni glas?",
+    confirmVoteMessage = "Cela grupa je odlučila da izbaci igrača %s?",
+    lockVote = "IZBACI IGRAČA",
     neutralPassTitle = "GLAS JE ZABELEŽEN",
     neutralPassSubtitle = "Tvoj izbor je skriven. Sada predaj telefon sledećem igraču.",
     neutralPassButton = "PREDAJ SLEDEĆEM GLASAČU",
@@ -937,20 +994,35 @@ val SerbianLatinStrings = AppStrings(
     aboutTitle = "O igri Lažeš ko Pas!",
     aboutBody = "Verzija 1.0.0 — Vođena društvena igra blefiranja i dedukcije za 4 do 6 igrača na jednom telefonu.",
 
-    howToPlayIntro = "Aplikacija vodi svaku partiju na jednom telefonu kroz pažljivo birana pitanja za 4–6 igrača.",
-    howToStep1Title = "1. Drži i otkrij",
-    howToStep1Body = "Predajte telefon oko stola. Držite karticu prstom da vidite svoju kartu; čim pustite, karta se odmah sakriva.",
-    howToStep2Title = "2. Vođeni krugovi pitanja",
-    howToStep2Body = "Aplikacija postavlja 2, 3 ili 4 pitanja. Svaki igrač odgovara naglas, potvrdi odgovor i preda telefon sledećem igraču.",
-    howToStep3Title = "3. Tajno glasanje",
-    howToStep3Body = "Kad svi odgovore na poslednje pitanje, počinje tajno glasanje. Glasovi se otkrivaju tek kad svi završe.",
-    howToStep4Title = "4. Otkrivanje i pogađanje",
-    howToStep4Body = "Eliminišite sumnjive dok jedna strana ne pobedi. Uljez i Gospodin Beli imaju poslednju šansu da pogode tajnu reč.",
+    howToPlayIntro = "Otkrij ko laže ili se izvuci blefom!",
+    howToStepBadgeFormat = "KORAK %s",
+    howToStep1Title = "1. Dobij svoju ulogu",
+    howToStep1Body = "Predajte telefon redom. Prevucite gornju karticu PRSTOM NA GORE kao zavesu da vidite ulogu i reč. Čim pustite prst, kartica se vraća i sakriva reč — zatim kliknite „Viđeno“.",
+    howToStep2Title = "2. Dajte tragove",
+    howToStep2Body = "Spustite telefon na sto. Kreće označeni igrač (svako pitanje počinje drugi) i redom u krug svi odgovaraju sa 1 rečju ili kratkom rečenicom.",
+    howToStep3Title = "3. Obrati pažnju",
+    howToStep3Body = "Pažljivo slušajte tuđe odgovore i tražite ko deluje nesigurno ili previše opšte.",
+    howToStep4Title = "4. Grupno glasanje",
+    howToStep4Body = "Nema tajnog glasanja! Raspravljajte otvoreno i kao grupa zajedno izglasajte JEDNOG igrača kog izbacujete.",
+    howToStep5Title = "5. Pobeda",
+    howToStep5Body = "Ako izbacite Uljeza ili Gospodina Belog, dobija još jednu poslednju šansu da pogodi tajnu reč i ukrade pobedu!",
+    howToStep2Example = "Primer: Ako je reč „Banana“, odgovor može biti „žuto“ ili „majmun“.",
+    howToStep1CivilianLine = "Građani: svi dele istu tajnu reč.",
+    howToStep1ImposterLine = "Uljez: NEMA reč i dobija jasnu crvenu kartu „TI SI ULJEZ!“.",
+    howToStep1UndercoverLine = "Prikriveni: dobija sličnu Reč B (ne zna da se razlikuje).",
+    howToStep1SecretNote = "Uloge su tajne. Niko ne zna ko je ko!",
+    howToStep3CivilianLine = "Građani: dajte prave, kratke tragove bez izgovaranja tajne reči.",
+    howToStep3ImposterLine = "Uljez: pažljivo slušaj, uklopi se i ne odaj se!",
+    howToStep5CivilianLine = "Građani pobeđuju → izbace Uljeza (i on ne pogodi reč).",
+    howToStep5ImposterLine = "Uljez pobeđuje → preživi glasanje ili pogodi tajnu reč.",
+    howToScoringTitle = "Bodovi za pobedu!",
+    howToScoringSubtitle = "Poeni se sabiraju iz runde u rundu dok ne dobijete šampiona.",
+    howToScoringNote = "Broj poena možete menjati u Podešavanjima.",
+    howToPlayNowButton = "IGRAJ ODMAH",
     offlineBadge = "100% OFFLINE • JEDAN TELEFON",
     winConditionLabel = "Uslov pobede",
     classicWinCond = "Građani eliminišu Uljeza (ako ne pogodi tajnu reč). Uljez pobeđuje ako preživi ili pogodi tajnu reč.",
-    undercoverWinCond = "Građani eliminišu Prikrivenog. Prikriveni pobeđuje kada izjednači ili nadmaši Građane. Gospodin Beli pobeđuje pogađanjem reči.",
-    questionWinCond = "Isti uslovi pobede kao kod Klasičnog Uljeza, potpuno vođeni kroz strukturirana pitanja."
+    undercoverWinCond = "Građani eliminišu Prikrivenog. Prikriveni pobeđuje kada izjednači ili nadmaši Građane. Gospodin Beli pobeđuje pogađanjem reči."
 )
 
 private fun cyr(s: String): String = SerbianTransliterator.toCyrillic(s)
@@ -977,7 +1049,13 @@ private val SerbianCyrillicHostStrings: HostStrings = with(SerbianLatinHostStrin
         startRevoteButton = cyr(startRevoteButton),
         startGuidedQuestionsButton = cyr(startGuidedQuestionsButton),
         noTypingHint = cyr(noTypingHint),
-        hostBadge = cyr(hostBadge)
+        hostBadge = cyr(hostBadge),
+        firstSpeakerLabel = cyr(firstSpeakerLabel),
+        circleOrderHint = cyr(circleOrderHint),
+        answerStyleLabel = cyr(answerStyleLabel),
+        answerStyleShortBadge = cyr(answerStyleShortBadge),
+        answerStyleImposterHint = cyr(answerStyleImposterHint),
+        answerStyleUndercoverHint = cyr(answerStyleUndercoverHint)
     )
 }
 
@@ -1017,8 +1095,6 @@ val SerbianCyrillicStrings: AppStrings = with(SerbianLatinStrings) {
         modeClassicDesc = cyr(modeClassicDesc),
         modeUndercoverTitle = cyr(modeUndercoverTitle),
         modeUndercoverDesc = cyr(modeUndercoverDesc),
-        modeQuestionTitle = cyr(modeQuestionTitle),
-        modeQuestionDesc = cyr(modeQuestionDesc),
         rolePreviewTitle = cyr(rolePreviewTitle),
         categoryLabel = cyr(categoryLabel),
         difficultyLabel = cyr(difficultyLabel),
@@ -1066,11 +1142,15 @@ val SerbianCyrillicStrings: AppStrings = with(SerbianLatinStrings) {
         privacyMaskButton = cyr(privacyMaskButton),
         holdToReveal = cyr(holdToReveal),
         releaseAutoHideHint = cyr(releaseAutoHideHint),
+        swipeUpToReveal = cyr(swipeUpToReveal),
+        swipeUpReleaseHint = cyr(swipeUpReleaseHint),
+        peekedReadyBadge = cyr(peekedReadyBadge),
         yourSecretRole = cyr(yourSecretRole),
         yourSecretWord = cyr(yourSecretWord),
         neutralWordCardLabel = cyr(neutralWordCardLabel),
         neutralWordPrompt = cyr(neutralWordPrompt),
         noWordLabel = cyr(noWordLabel),
+        youAreImposterBanner = cyr(youAreImposterBanner),
         imposterPrompt = cyr(imposterPrompt),
         mrWhitePrompt = cyr(mrWhitePrompt),
         civilianPrompt = cyr(civilianPrompt),
@@ -1104,6 +1184,8 @@ val SerbianCyrillicStrings: AppStrings = with(SerbianLatinStrings) {
         timeUpTitle = cyr(timeUpTitle),
         unlimitedDiscussion = cyr(unlimitedDiscussion),
         votingTitle = cyr(votingTitle),
+        groupVoteSubtitle = cyr(groupVoteSubtitle),
+        eliminatePlayerFormat = cyr(eliminatePlayerFormat),
         runoffVotingTitle = cyr(runoffVotingTitle),
         runoffSuffix = cyr(runoffSuffix),
         confirmIdentityPrompt = cyr(confirmIdentityPrompt),
@@ -1205,6 +1287,7 @@ val SerbianCyrillicStrings: AppStrings = with(SerbianLatinStrings) {
         aboutTitle = "О игри Лажеш ко Пас!",
         aboutBody = cyr(aboutBody),
         howToPlayIntro = cyr(howToPlayIntro),
+        howToStepBadgeFormat = cyr(howToStepBadgeFormat),
         howToStep1Title = cyr(howToStep1Title),
         howToStep1Body = cyr(howToStep1Body),
         howToStep2Title = cyr(howToStep2Title),
@@ -1213,11 +1296,25 @@ val SerbianCyrillicStrings: AppStrings = with(SerbianLatinStrings) {
         howToStep3Body = cyr(howToStep3Body),
         howToStep4Title = cyr(howToStep4Title),
         howToStep4Body = cyr(howToStep4Body),
+        howToStep5Title = cyr(howToStep5Title),
+        howToStep5Body = cyr(howToStep5Body),
+        howToStep2Example = cyr(howToStep2Example),
+        howToStep1CivilianLine = cyr(howToStep1CivilianLine),
+        howToStep1ImposterLine = cyr(howToStep1ImposterLine),
+        howToStep1UndercoverLine = cyr(howToStep1UndercoverLine),
+        howToStep1SecretNote = cyr(howToStep1SecretNote),
+        howToStep3CivilianLine = cyr(howToStep3CivilianLine),
+        howToStep3ImposterLine = cyr(howToStep3ImposterLine),
+        howToStep5CivilianLine = cyr(howToStep5CivilianLine),
+        howToStep5ImposterLine = cyr(howToStep5ImposterLine),
+        howToScoringTitle = cyr(howToScoringTitle),
+        howToScoringSubtitle = cyr(howToScoringSubtitle),
+        howToScoringNote = cyr(howToScoringNote),
+        howToPlayNowButton = cyr(howToPlayNowButton),
         offlineBadge = "100% ОФЛАЈН • ЈЕДАН ТЕЛЕФОН",
         winConditionLabel = cyr(winConditionLabel),
         classicWinCond = cyr(classicWinCond),
-        undercoverWinCond = cyr(undercoverWinCond),
-        questionWinCond = cyr(questionWinCond)
+        undercoverWinCond = cyr(undercoverWinCond)
     )
 }
 

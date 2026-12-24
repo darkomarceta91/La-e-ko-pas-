@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,11 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Balance
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HowToVote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,9 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.GamePhase
@@ -52,7 +55,6 @@ import com.example.data.model.GamePlayer
 import com.example.data.model.GameSession
 import com.example.data.model.PlayerRole
 import com.example.data.translations.AppStrings
-import com.example.game.engine.GameEngine
 import com.example.ui.components.GoldDivider
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.LuxuryCard
@@ -60,17 +62,23 @@ import com.example.ui.components.LuxuryConfirmDialog
 import com.example.ui.components.PlayerAvatarBadge
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.SectionLabel
+import com.example.ui.components.SoftPillBadge
 import com.example.ui.components.TableBackdropBox
+import com.example.ui.theme.BlueAccent
+import com.example.ui.theme.CardWhite
+import com.example.ui.theme.CharcoalText
+import com.example.ui.theme.CoralAccent
+import com.example.ui.theme.CoralSurface
 import com.example.ui.theme.Danger
 import com.example.ui.theme.GoldAccent
-import com.example.ui.theme.GoldBorderSubtle
+import com.example.ui.theme.MutedGreyText
 import com.example.ui.theme.PrimarySurface
 import com.example.ui.theme.SecondarySurface
+import com.example.ui.theme.SoftBorder
 import com.example.ui.theme.Success
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.VoidBackground
 
 @Composable
 fun VotingScreen(
@@ -79,14 +87,20 @@ fun VotingScreen(
     onBack: () -> Unit,
     onConfirmVoterIdentity: () -> Unit,
     onCastVote: (voterId: String, targetId: String) -> Unit,
+    onCastGroupVote: (targetId: String) -> Unit,
     onAdvanceFromNeutralPass: () -> Unit,
     onProceedResult: () -> Unit
 ) {
     val alivePlayers = session.players.filter { it.isAlive }
-    val currentVoter = GameEngine.getCurrentVoter(session)
-    var pendingTarget by remember(session.currentVoterIndex, session.phase) { mutableStateOf<GamePlayer?>(null) }
+    val candidates = if (session.isRunoffVote && session.tiedCandidateIds.isNotEmpty()) {
+        alivePlayers.filter { it.id in session.tiedCandidateIds }
+    } else {
+        alivePlayers
+    }
+    var selectedTarget by remember(session.currentRound, session.phase) { mutableStateOf<GamePlayer?>(null) }
+    var showConfirm by remember { mutableStateOf(false) }
 
-    TableBackdropBox(showImage = false) {
+    TableBackdropBox(showImage = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -96,7 +110,6 @@ fun VotingScreen(
         ) {
             val title = when (session.phase) {
                 GamePhase.VOTE_RESULT -> strings.votingResultsTitle
-                GamePhase.VOTE_NEUTRAL_PASS -> strings.neutralPassTitle
                 else -> if (session.isRunoffVote) strings.runoffVotingTitle else strings.votingTitle
             }
             ScreenTopBar(
@@ -104,255 +117,214 @@ fun VotingScreen(
                 onBack = onBack,
                 backContentDescription = strings.back,
                 trailing = {
-                    if (session.phase != GamePhase.VOTE_RESULT && session.phase != GamePhase.VOTE_NEUTRAL_PASS) {
-                        Text(
-                            text = String.format(
-                                strings.voteCountProgress,
-                                (session.currentVoterIndex + 1).coerceAtMost(alivePlayers.size),
-                                alivePlayers.size
-                            ),
-                            style = MaterialTheme.typography.labelMedium.copy(color = GoldAccent),
-                            modifier = Modifier.padding(end = 16.dp)
+                    if (session.phase != GamePhase.VOTE_RESULT) {
+                        SoftPillBadge(
+                            text = String.format(strings.matchRoundFormat, session.matchRound, session.matchTotalRounds),
+                            backgroundColor = CoralSurface,
+                            textColor = CoralAccent,
+                            modifier = Modifier.padding(end = 10.dp)
                         )
                     }
                 }
             )
 
-            when (session.phase) {
-                GamePhase.VOTE_HANDOFF -> {
-                    if (currentVoter != null) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 24.dp, vertical = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Danger.copy(alpha = 0.14f),
-                                border = BorderStroke(0.8.dp, Danger.copy(alpha = 0.55f))
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = Danger, modifier = Modifier.size(14.dp))
-                                    Text(
-                                        text = strings.privacyWarning,
-                                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary)
-                                    )
-                                }
-                            }
-
-                            LuxuryCard(
-                                highlighted = true,
-                                contentPadding = PaddingValues(28.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = strings.passPhoneTo,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            color = GoldAccent,
-                                            letterSpacing = 0.8.sp
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.height(20.dp))
-                                    PlayerAvatarBadge(
-                                        avatarIndex = currentVoter.avatarIndex,
-                                        colorIndex = currentVoter.colorIndex,
-                                        size = 86.dp,
-                                        highlighted = true
-                                    )
-                                    Spacer(modifier = Modifier.height(18.dp))
-                                    Text(
-                                        text = currentVoter.name,
-                                        style = MaterialTheme.typography.displayMedium
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = strings.confirmIdentityPrompt,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-
-                            GoldPrimaryButton(
-                                text = String.format(strings.iAmPlayer, currentVoter.name.uppercase()),
-                                onClick = onConfirmVoterIdentity,
-                                icon = Icons.Rounded.VerifiedUser,
-                                testTag = "vote_confirm_identity_button"
-                            )
-                        }
-                    }
-                }
-
-                GamePhase.VOTE_SELECT -> {
-                    if (currentVoter != null) {
-                        val candidates = GameEngine.getEligibleCandidatesForVoter(session, currentVoter.id)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 20.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(
-                                    text = if (session.isRunoffVote) strings.runoffCandidateHint else strings.selectSuspect,
-                                    style = MaterialTheme.typography.titleMedium.copy(color = TextPrimary)
-                                )
-                                Text(
-                                    text = strings.cannotVoteSelfHint,
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                candidates.forEach { candidate ->
-                                    val selected = pendingTarget?.id == candidate.id
-                                    LuxuryCard(
-                                        highlighted = selected,
-                                        backgroundColor = if (selected) com.example.ui.theme.CoralSurface else PrimarySurface,
-                                        contentPadding = PaddingValues(16.dp),
-                                        onClick = { pendingTarget = candidate },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("vote_candidate_${candidate.id}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                        ) {
-                                            PlayerAvatarBadge(
-                                                avatarIndex = candidate.avatarIndex,
-                                                colorIndex = candidate.colorIndex,
-                                                size = 48.dp,
-                                                highlighted = selected
-                                            )
-                                            Text(
-                                                text = candidate.name,
-                                                style = MaterialTheme.typography.titleLarge.copy(
-                                                    color = if (selected) GoldAccent else TextPrimary
-                                                ),
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            if (selected) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Check,
-                                                    contentDescription = null,
-                                                    tint = GoldAccent,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-                            var showConfirm by remember { mutableStateOf(false) }
-                            GoldPrimaryButton(
-                                text = strings.lockVote,
-                                onClick = { if (pendingTarget != null) showConfirm = true },
-                                enabled = pendingTarget != null,
-                                icon = Icons.Rounded.Gavel,
-                                testTag = "vote_submit_button"
-                            )
-
-                            if (showConfirm && pendingTarget != null) {
-                                val target = pendingTarget!!
-                                LuxuryConfirmDialog(
-                                    title = strings.confirmVoteTitle,
-                                    message = String.format(strings.confirmVoteMessage, target.name),
-                                    confirmText = strings.confirm,
-                                    dismissText = strings.cancel,
-                                    onConfirm = {
-                                        showConfirm = false
-                                        onCastVote(currentVoter.id, target.id)
-                                        pendingTarget = null
-                                    },
-                                    onDismiss = { showConfirm = false }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                GamePhase.VOTE_NEUTRAL_PASS -> {
+            if (session.phase == GamePhase.VOTE_RESULT) {
+                VoteResultContent(
+                    strings = strings,
+                    session = session,
+                    onProceed = onProceedResult
+                )
+            } else {
+                // Single-screen open GROUP VOTING — no secret phone passing
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        // Friendly group vote header card
                         LuxuryCard(
                             highlighted = false,
-                            backgroundColor = PrimarySurface,
-                            borderColorOverride = Success.copy(alpha = 0.4f),
-                            contentPadding = PaddingValues(28.dp),
+                            backgroundColor = CardWhite,
+                            borderColorOverride = CoralAccent.copy(alpha = 0.35f),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(72.dp)
+                                        .size(52.dp)
                                         .clip(CircleShape)
-                                        .background(Success.copy(alpha = 0.14f))
+                                        .background(CoralSurface)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = strings.neutralPassTitle,
-                                        tint = Success,
-                                        modifier = Modifier.size(38.dp)
+                                        imageVector = Icons.Rounded.Groups,
+                                        contentDescription = strings.votingTitle,
+                                        tint = CoralAccent,
+                                        modifier = Modifier.size(28.dp)
                                     )
                                 }
-                                Text(
-                                    text = strings.neutralPassTitle,
-                                    style = MaterialTheme.typography.headlineLarge.copy(color = GoldAccent),
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = strings.neutralPassSubtitle,
-                                    style = MaterialTheme.typography.bodyLarge.copy(color = TextSecondary),
-                                    textAlign = TextAlign.Center
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = strings.votingTitle,
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            color = CharcoalText,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = if (session.isRunoffVote) strings.runoffCandidateHint else strings.groupVoteSubtitle,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = MutedGreyText,
+                                            lineHeight = 19.sp
+                                        )
+                                    )
+                                }
                             }
                         }
+
+                        // Responsive 2-column grid of suspect player cards
+                        val rows = candidates.chunked(2)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rows.forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    pair.forEach { candidate ->
+                                        val isSelected = selectedTarget?.id == candidate.id
+                                        GroupVoteCandidateCard(
+                                            player = candidate,
+                                            selected = isSelected,
+                                            onClick = { selectedTarget = candidate },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("vote_candidate_${candidate.id}")
+                                        )
+                                    }
+                                    if (pair.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+
+                    val ctaText = selectedTarget?.let {
+                        String.format(strings.eliminatePlayerFormat, it.name.uppercase())
+                    } ?: strings.lockVote
+
+                    Box(modifier = Modifier.padding(top = 10.dp, bottom = 10.dp)) {
                         GoldPrimaryButton(
-                            text = strings.neutralPassButton,
-                            onClick = onAdvanceFromNeutralPass,
-                            icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                            testTag = "vote_neutral_pass_button"
+                            text = ctaText,
+                            onClick = { if (selectedTarget != null) showConfirm = true },
+                            enabled = selectedTarget != null,
+                            icon = Icons.Rounded.Gavel,
+                            containerColor = CoralAccent,
+                            contentColor = Color.White,
+                            testTag = "vote_submit_button"
                         )
                     }
                 }
 
-                GamePhase.VOTE_RESULT -> {
-                    VoteResultContent(
-                        strings = strings,
-                        session = session,
-                        onProceed = onProceedResult
+                if (showConfirm && selectedTarget != null) {
+                    val target = selectedTarget!!
+                    LuxuryConfirmDialog(
+                        title = strings.confirmVoteTitle,
+                        message = String.format(strings.confirmVoteMessage, target.name),
+                        confirmText = strings.confirm,
+                        dismissText = strings.cancel,
+                        onConfirm = {
+                            showConfirm = false
+                            onCastGroupVote(target.id)
+                            selectedTarget = null
+                        },
+                        onDismiss = { showConfirm = false }
                     )
                 }
+            }
+        }
+    }
+}
 
-                else -> Unit
+@Composable
+private fun GroupVoteCandidateCard(
+    player: GamePlayer,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) CoralSurface else CardWhite,
+        animationSpec = tween(180),
+        label = "vote_card_bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) CoralAccent else SoftBorder,
+        animationSpec = tween(180),
+        label = "vote_card_border"
+    )
+
+    LuxuryCard(
+        highlighted = selected,
+        backgroundColor = bg,
+        borderColorOverride = border,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 18.dp),
+        onClick = onClick,
+        modifier = modifier
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = CoralAccent,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .align(Alignment.TopEnd)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PlayerAvatarBadge(
+                    avatarIndex = player.avatarIndex,
+                    colorIndex = player.colorIndex,
+                    size = 64.dp,
+                    highlighted = selected
+                )
+                Text(
+                    text = player.name,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = if (selected) CoralAccent else CharcoalText,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -367,7 +339,6 @@ private fun VoteResultContent(
     val eliminated = session.players.find { it.id == session.lastEliminatedPlayerId }
     val isFirstTie = session.lastVoteWasTie && session.tiedCandidateIds.isNotEmpty() && !session.isRunoffVote
     val isDeadlock = session.lastVoteWasTie && !isFirstTie
-    val maxVotes = (session.lastVoteCounts.values.maxOrNull() ?: 1).coerceAtLeast(1)
 
     Column(
         modifier = Modifier
@@ -380,8 +351,10 @@ private fun VoteResultContent(
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            Spacer(modifier = Modifier.height(6.dp))
+
             if (isFirstTie) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -426,126 +399,70 @@ private fun VoteResultContent(
                 val roleColor = when (eliminated.role) {
                     PlayerRole.CIVILIAN -> Success
                     PlayerRole.IMPOSTER -> Danger
-                    PlayerRole.UNDERCOVER -> com.example.ui.theme.BlueAccent
+                    PlayerRole.UNDERCOVER -> BlueAccent
                     PlayerRole.MR_WHITE -> TextPrimary
                 }
                 LuxuryCard(
                     highlighted = false,
-                    backgroundColor = PrimarySurface,
-                    borderColorOverride = roleColor.copy(alpha = 0.45f),
-                    contentPadding = PaddingValues(24.dp),
+                    backgroundColor = if (eliminated.role == PlayerRole.IMPOSTER) CoralSurface else PrimarySurface,
+                    borderColorOverride = roleColor.copy(alpha = 0.55f),
+                    contentPadding = PaddingValues(28.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
+                        SoftPillBadge(
                             text = strings.eliminatedLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = Danger,
-                                letterSpacing = 0.8.sp
-                            )
+                            backgroundColor = Danger.copy(alpha = 0.14f),
+                            textColor = Danger,
+                            icon = Icons.Rounded.HowToVote
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
                         PlayerAvatarBadge(
                             avatarIndex = eliminated.avatarIndex,
                             colorIndex = eliminated.colorIndex,
-                            size = 76.dp,
+                            size = 86.dp,
                             dimmed = false
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = eliminated.name,
-                            style = MaterialTheme.typography.displayMedium
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                color = CharcoalText,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(20.dp))
                         GoldDivider(modifier = Modifier.width(120.dp))
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = strings.revealedRoleLabel,
                             style = MaterialTheme.typography.labelSmall.copy(color = TextMuted)
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = roleColor.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, roleColor.copy(alpha = 0.45f))
+                            color = roleColor,
+                            border = BorderStroke(1.dp, roleColor)
                         ) {
                             Text(
                                 text = strings.roleTitle(eliminated.role),
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    color = roleColor,
+                                    color = Color.White,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp
+                                    letterSpacing = 1.0.sp
                                 ),
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Vote tally bars (anonymized totals)
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SectionLabel(strings.votingResultsTitle)
-                session.lastVoteCounts.entries
-                    .sortedByDescending { it.value }
-                    .forEach { (playerId, count) ->
-                        val p = session.players.find { it.id == playerId } ?: return@forEach
-                        val isTied = session.tiedCandidateIds.contains(playerId)
-                        val isOut = playerId == session.lastEliminatedPlayerId
-                        val fillRatio = (count.toFloat() / maxVotes.toFloat()).coerceIn(0f, 1f)
-                        LuxuryCard(
-                            highlighted = isTied || isOut,
-                            contentPadding = PaddingValues(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                PlayerAvatarBadge(p.avatarIndex, p.colorIndex, size = 38.dp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(p.name, style = MaterialTheme.typography.titleMedium)
-                                        Text(
-                                            text = "$count",
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                color = if (isOut) Danger else GoldAccent,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(SecondarySurface)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(fillRatio)
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(if (isOut) Danger else GoldAccent)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-            }
-            // Revealed ballots (shown ONLY after everyone has voted)
+            // Show individual ballot breakdown ONLY for legacy secret-vote sessions
             if (session.lastRevealedBallots.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -582,6 +499,8 @@ private fun VoteResultContent(
             text = ctaLabel,
             onClick = onProceed,
             icon = Icons.AutoMirrored.Rounded.ArrowForward,
+            containerColor = CoralAccent,
+            contentColor = Color.White,
             testTag = "vote_result_proceed_button"
         )
     }

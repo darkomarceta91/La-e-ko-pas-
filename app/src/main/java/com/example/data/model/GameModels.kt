@@ -8,8 +8,7 @@ enum class AppLanguage(val code: String, val displayName: String) {
 
 enum class GameMode {
     CLASSIC_IMPOSTER,
-    UNDERCOVER,
-    QUESTION_MODE
+    UNDERCOVER
 }
 
 enum class PlayerRole {
