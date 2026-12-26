@@ -1,0 +1,145 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "InterLocal";
+  src: url("./assets/fonts/inter.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme {
+  --color-warm-bg: #F7F7F2;
+  --color-card-white: #FFFFFF;
+  --color-soft-neutral: #F0EFE9;
+  --color-soft-border: #E7E6DF;
+  --color-elevated: #EBEAE3;
+
+  --color-coral: #FF6B6B;
+  --color-coral-dark: #E05252;
+  --color-coral-surface: #FFEFEF;
+
+  --color-blue-accent: #5B8DEF;
+  --color-blue-dark: #3A6FD4;
+  --color-blue-surface: #EDF3FE;
+
+  --color-yellow-accent: #FFD166;
+  --color-yellow-dark: #B37D00;
+  --color-yellow-surface: #FFF7E0;
+
+  --color-mint: #73D6B0;
+  --color-mint-text: #1F7E5B;
+  --color-mint-surface: #E7F9F2;
+
+  --color-charcoal: #292D32;
+  --color-muted-grey: #777F87;
+  --color-subtle-grey: #9AA1A8;
+
+  --font-sans: "InterLocal", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html, body, #root {
+    min-height: 100%;
+    height: 100%;
+    background-color: #F7F7F2;
+    color: #292D32;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes gentleBounceUp {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes glowPulse {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scalePopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-gentle-bounce-up {
+  animation: gentleBounceUp 1.56s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+  animation: glowPulse 1.9s ease-in-out infinite;
+}
+
+.animate-fade-slide-in {
+  animation: fadeSlideIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-hero-enter {
+  animation: heroEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-scale-pop-in {
+  animation: scalePopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-bounce-up,
+  .animate-glow-pulse,
+  .animate-fade-slide-in,
+  .animate-hero-enter,
+  .animate-scale-pop-in {
+    animation: none !important;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal chip rows */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
